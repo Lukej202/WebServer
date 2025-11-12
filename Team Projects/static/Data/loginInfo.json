@@ -1,0 +1,10 @@
+[
+    {"username": "Obi-Wan Kenobi", "password": "pass1"},
+    {
+        "videoPassword": "videopass",
+        "video2": {
+            "type": "youtube",
+            "id": "zGwszApFEcY"
+        }
+    }
+]

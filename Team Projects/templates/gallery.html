@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sample HTML Page</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="responsive-video" aria-hidden="false">
+        <iframe
+            class="site-video"
+            src="https://www.youtube-nocookie.com/embed/F2sERCgDESE"
+            title="Sample video"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen
+            loading="lazy">
+        </iframe>
+    </div>
+    
+    <div class="responsive-video locked-video" id="locked-video-container" aria-label="Locked video">
+        <div class="locked-overlay" id="locked-overlay">
+            <div class="lock-box">
+                <h3>Protected Video</h3>
+                <p>Enter password to unlock this video.</p>
+                <input id="video-password-input" type="password" placeholder="Password" aria-label="Password" required>
+                <div class="lock-actions">
+                    <button id="unlock-btn">Unlock</button>
+                    <button id="cancel-lock-btn" class="secondary">Cancel</button>
+                </div>
+                <p id="lock-error" class="lock-error" role="status" aria-live="polite"></p>
+            </div>
+        </div>
+        <div id="locked-video-placeholder" style="display:none;"></div>
+    </div>
+
+    <div class="image-gallery">
+    {% for it in items %}
+        <figure class="image-card">
+        <img src="{{ it.src }}" alt="{{ it.label }}" class="gallery-image"
+            onerror="console.error('Failed to load:', this.src)">
+        <figcaption class="image-caption">{{ it.label }}</figcaption>
+        </figure>   
+    {% endfor %}
+    </div>
+
+
+    <footer class="site-footer">
+        <small>Images are for demo purposes.</small>
+    </footer>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const unlockBtn = document.getElementById('unlock-btn');
+        const cancelBtn = document.getElementById('cancel-lock-btn');
+        const input = document.getElementById('video-password-input');
+        const errorEl = document.getElementById('lock-error');
+        const overlay = document.getElementById('locked-overlay');
+        const placeholder = document.getElementById('locked-video-placeholder');
+
+        const CONFIG_URL = "{{ url_for('static', filename='Data/loginInfo.json') }}";
+
+        async function getConfig() {
+            try {
+                const res = await fetch(CONFIG_URL, { cache: 'no-store' });
+                if (!res.ok) throw new Error('Failed to load config');
+                return await res.json();
+            } catch (e) {
+                console.error('Could not fetch loginInfo.json:', e);
+                return null;
+            }
+        }
+
+        async function unlock() {
+            errorEl.textContent = '';
+            const config = await getConfig();
+            if (!config) { errorEl.textContent = 'Config not available.'; return; }
+
+            let conf = config.find(x => x.videoPassword || x.video2) ?? config[1] ?? config[0];
+            const correct = conf && conf.videoPassword;
+            const entered = input.value || '';
+
+            if (!correct) { errorEl.textContent = 'No password configured.'; return; }
+
+            if (entered === correct) {
+                const videoInfo = conf.video2;
+                if (videoInfo && videoInfo.type === 'youtube' && videoInfo.id) {
+                    const iframe = document.createElement('iframe');
+                    iframe.className = 'site-video';
+                    iframe.width = '560';
+                    iframe.height = '315';
+                    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+                    iframe.setAttribute('allowfullscreen', '');
+                    iframe.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoInfo.id) + '?rel=0';
+                    iframe.title = 'Locked video';
+                    placeholder.style.display = 'block';
+                    placeholder.replaceChildren(iframe);
+                    overlay.style.display = 'none';
+                } else {
+                    errorEl.textContent = 'Video configuration missing or unsupported.';
+                }
+            } else {
+                errorEl.textContent = 'Incorrect password.';
+            }
+        }
+
+        unlockBtn.addEventListener('click', unlock);
+        cancelBtn.addEventListener('click', function () { input.value = ''; errorEl.textContent = ''; });
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') unlock(); });
+    });
+    </script>
+</body>
+</html>
